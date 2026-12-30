@@ -4,6 +4,15 @@ This repository acts as a PR-based library for sharing reproducible iOS setup pr
 
 ## Adding a preset
 
+To generate a validated draft instead of writing the two files by hand, run from the repo root:
+
+```bash
+python3 scripts/new_preset.py --id quiet-study --title "Quiet study" --category focus \
+  --summary "Create a quieter setup for study sessions."
+```
+
+This creates `presets/quiet-study/{setup.json,README.md}` with two read-only steps and an untested-on-device notice. Use `--ios-version` to change the default target (`18+`) or `--out-dir` to try it outside the repository. Existing preset directories are refused unless you supply `--force`, which replaces only those two files.
+
 1. Create a folder under `presets/<slug>/` (lowercase kebab-case, matching `id` in `setup.json`).
 2. Add two files:
    - `presets/<slug>/setup.json` — the deterministic manifest conforming to [`schema/ios-setup.schema.json`](schema/ios-setup.schema.json).
