@@ -55,6 +55,20 @@ The agent must run the preflight check first, show you a summary of planned chan
 
 Use [`workflows/capture-skill.md`](workflows/capture-skill.md) to have your computer-use agent inspect your current iPhone setup (read-only), strip personal data, generate a new `presets/<slug>/setup.json` and `README.md`, and validate it locally. Then open a pull request following [`CONTRIBUTING.md`](CONTRIBUTING.md).
 
+### 4. Turn a local run log into a report
+
+Save a UTF-8 JSON log with the run's mode (`dry_run` or `applied`), observed iOS version, and one result per **reported** step. For example, a minimal `run.json` for `digital-health`:
+
+```json
+{"mode":"dry_run","observed_ios_version":"18.2","results":[{"step_id":"preflight-mirror-window","status":"verified","note":"Mirroring window visible"}]}
+```
+
+```bash
+python3 scripts/build_report.py presets/digital-health/setup.json run.json --output report.md
+```
+
+Omit `--output` to print Markdown to stdout. Use `verified`, `already_set`, `skipped`, `blocked` or `failed`; `note` and `observed_state` are optional. Missing results are listed as not reported. The tool validates the preset and formats the supplied log offline. It does not operate an iPhone or independently verify a change. Keep observations free of personal data before sharing.
+
 ## Safety boundaries
 
 Every preset and workflow enforces these defaults:
@@ -91,7 +105,6 @@ ios-setup-skills/
 ## Roadmap
 
 - Record anonymized example trajectories across iOS 18 / 26 Settings layouts to tighten label aliases.
-- Add an optional helper script that exports a clean diff report (changed / skipped / blocked / manual steps).
 - Add a lightweight static setup gallery generated from validated `presets/*/setup.json` files for easier browsing and sharing.
 
 ## License
