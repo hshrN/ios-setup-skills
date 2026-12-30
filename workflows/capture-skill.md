@@ -12,7 +12,7 @@ This workflow is **strictly read-only on the iPhone**. Do not change any setting
 
 ## 2. Inspect structural setup areas (read-only)
 
-Capture temporary visual snapshots in memory/scratch only (never inside `presets/`), and record **abstract settings state** for the areas the user wants included:
+Inspect in memory when possible. Keep any temporary scratch capture outside the repository, and record **abstract settings state** for the areas the user wants included:
 
 - **Home Screen structure (`Command-1`):** number of pages, whether non-essential categories are kept off the Home Screen, dock role types (e.g., phone/messages/browser/notes), widget usage (minimal vs. rich).
 - **Notifications (`Command-3` -> Settings -> Notifications):** Scheduled Summary status, Show Previews mode (`Always` / `When Unlocked` / `Never`), representative noisy app categories muted/batched.
@@ -21,12 +21,54 @@ Capture temporary visual snapshots in memory/scratch only (never inside `presets
 
 ## 3. Redact personal data (mandatory)
 
-Before emitting any JSON or Markdown:
+Use this checklist on the manifest, README, file names, and proposed attachments. The reusable part is the setting, not who or what was on screen.
 
-- **Strip** personal photos, wallpapers with identifiable people, message previews, contact names, email addresses, Apple Account IDs, Wi-Fi names, carrier/phone numbers, and notification contents.
-- **Generalize** personal app lists into role categories (e.g., `social_media`, `short_video`, `news`, `games`) stored inside `parameters`, leaving the concrete list configurable by whoever applies the skill.
-- **Rename** private Focus modes to generic labels (`Deep Work`, `Evening Wind-Down`, `Sleep`).
-- **Delete** temporary scratch screenshots once the structured JSON has been drafted.
+- [ ] Keep raw screenshots out of the repository, commits, issues and PRs. Prefer inspecting in memory; if a scratch screenshot is necessary, keep it local and outside the checkout.
+- [ ] Omit identifiable photos and wallpapers entirely. Describe a layout by widget or dock roles, not by describing the image.
+- [ ] Remove messages, previews and notification contents, including sender names and contact details. Keep only the setting (for example, when previews appear).
+- [ ] Omit email addresses, Apple Account IDs, Wi-Fi names, carrier names and phone numbers. None is needed to reproduce a layout.
+- [ ] Replace private Focus names with a generic role such as `Sleep`. Use app categories instead of a personal app list.
+- [ ] Delete scratch screenshots and temporary OCR text once the abstract state is recorded, even if capture is cancelled. Check the proposed files again: no personal data or images should remain.
+
+### Sanitized worked example
+
+**Before (fictional):** Settings shows “Show Previews: When Unlocked”; a banner also shows `[sender]` and `[message]`. Those placeholders stand for details that should never be transcribed.
+
+**Redacted abstraction:** Keep the selected preview policy, not the banner or its contents. This example manifest asks the user to check the setting; it does not change the phone or save an image.
+
+```json
+{
+  "schema_version": "1.0",
+  "id": "preview-policy", "title": "Check notification previews", "version": "0.1.0",
+  "category": "notifications", "ios_versions": ["18+"],
+  "platform": {"target_os": "ios", "host_os": "macos", "bridge": "iphone-mirroring"},
+  "summary": "Check when notification previews are shown without recording notifications.",
+  "safety": {"allow_app_deletion": false, "default_app_cleanup": "none",
+            "requires_preflight_plan": true, "stop_on_auth_prompt": true, "privacy_redacted": true},
+  "driver_requirements": {"recommended": "iPhone Mirroring", "capabilities": ["window_targeting"], "ios_ax_tree_expected": false},
+  "parameters": {},
+  "steps": [
+    {
+      "id": "check-window", "title": "Verify the mirroring window", "phase": "preflight",
+      "risk": "read_only", "requires_confirmation": false,
+      "target": {"surface": "host_macos", "app": "iPhone Mirroring", "navigation_path": []},
+      "action": "verify_window", "params": {},
+      "expected_state": {"kind": "window_visible", "value": "iPhone Mirroring"},
+      "verify": {"method": "window_check", "assertion": "One active mirroring window is visible."},
+      "on_mismatch": "abort", "rollback": "None; read-only."
+    },
+    {
+      "id": "check-previews", "title": "Read the preview policy", "phase": "notifications",
+      "risk": "read_only", "requires_confirmation": false,
+      "target": {"surface": "ios_mirror", "app": "Settings", "navigation_path": ["Notifications", "Show Previews"]},
+      "action": "ask_user", "params": {},
+      "expected_state": {"kind": "option_selected", "value": "When Unlocked"},
+      "verify": {"method": "user_confirmation", "assertion": "The user confirms When Unlocked is selected."},
+      "on_mismatch": "skip_and_log", "rollback": "None; no setting changed."
+    }
+  ]
+}
+```
 
 ## 4. Emit the structured skill
 
@@ -48,4 +90,4 @@ python3 scripts/validate_setup.py presets/<id>/setup.json
 python3 -m unittest discover -s tests -v
 ```
 
-Review the generated `setup.json` and `README.md` with the user so they can confirm zero personal details leaked. Once approved, they can keep it locally or open a PR to share it with the community (see [`CONTRIBUTING.md`](../CONTRIBUTING.md)).
+**Stop before sharing or opening a PR.** A passing validator checks structure, not privacy. Show the user the exact redacted `setup.json`, `README.md`, and file list. Ask for explicit confirmation that these files may be shared with the intended audience. Without confirmation, keep the draft local. If the files or audience change, ask again. See [`CONTRIBUTING.md`](../CONTRIBUTING.md).
