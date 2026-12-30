@@ -1,0 +1,215 @@
+{
+  "schema_version": "1.0",
+  "id": "calm-notifications",
+  "title": "Calm Notifications",
+  "version": "0.1.0",
+  "category": "notifications",
+  "platform": {
+    "target_os": "ios",
+    "host_os": "macos",
+    "bridge": "iphone-mirroring"
+  },
+  "ios_versions": ["18+"],
+  "author": "hshrN",
+  "tags": ["notifications", "privacy", "scheduled-summary", "calm"],
+  "summary": "Quiet interruption loops by enabling Scheduled Summary, setting lock-screen previews to When Unlocked, and reducing non-urgent badge counts.",
+  "safety": {
+    "allow_app_deletion": false,
+    "default_app_cleanup": "none",
+    "requires_preflight_plan": true,
+    "stop_on_auth_prompt": true,
+    "privacy_redacted": true
+  },
+  "driver_requirements": {
+    "recommended": "cua-driver",
+    "capabilities": [
+      "window_targeting",
+      "screenshot",
+      "ocr_or_vision",
+      "pointer_click",
+      "pointer_scroll",
+      "keyboard_shortcut",
+      "text_input"
+    ],
+    "ios_ax_tree_expected": false
+  },
+  "parameters": {
+    "show_previews_mode": {
+      "type": "string",
+      "description": "Global notification preview privacy setting.",
+      "default": "When Unlocked"
+    },
+    "enable_scheduled_summary": {
+      "type": "boolean",
+      "description": "Batch non-urgent notifications into Scheduled Summary deliveries.",
+      "default": true
+    },
+    "urgent_app_roles": {
+      "type": "string_list",
+      "description": "Roles that should remain immediate rather than batched.",
+      "default": ["phone", "messages", "calendar", "alarms"]
+    }
+  },
+  "steps": [
+    {
+      "id": "preflight-mirror-window",
+      "title": "Verify active iPhone Mirroring window",
+      "phase": "preflight",
+      "risk": "read_only",
+      "requires_confirmation": false,
+      "target": {
+        "surface": "host_macos",
+        "app": "iPhone Mirroring",
+        "navigation_path": ["iPhone Mirroring"]
+      },
+      "action": "verify_window",
+      "params": {
+        "bundle_id": "com.apple.ScreenContinuity"
+      },
+      "expected_state": {
+        "kind": "window_visible",
+        "value": "iPhone Mirroring connected and unlocked"
+      },
+      "verify": {
+        "method": "window_check",
+        "assertion": "One active iPhone Mirroring window is open and unlocked."
+      },
+      "on_mismatch": "abort",
+      "rollback": "No changes made."
+    },
+    {
+      "id": "open-notifications-settings",
+      "title": "Open Settings Notifications screen",
+      "phase": "notifications",
+      "risk": "read_only",
+      "requires_confirmation": false,
+      "target": {
+        "surface": "ios_mirror",
+        "app": "Settings",
+        "navigation_path": ["Settings", "Notifications"]
+      },
+      "action": "open_spotlight",
+      "params": {
+        "shortcut": "Command-3",
+        "query": "Settings"
+      },
+      "expected_state": {
+        "kind": "screen_contains",
+        "value": "Show Previews"
+      },
+      "verify": {
+        "method": "screenshot_ocr",
+        "assertion": "Notifications settings screen shows 'Show Previews' and 'Scheduled Summary'."
+      },
+      "on_mismatch": "retry_once",
+      "rollback": "Return to Home Screen with Command-1."
+    },
+    {
+      "id": "set-show-previews",
+      "title": "Set Show Previews to When Unlocked",
+      "phase": "notifications",
+      "risk": "reversible",
+      "requires_confirmation": false,
+      "parameter_ref": "show_previews_mode",
+      "target": {
+        "surface": "ios_mirror",
+        "app": "Settings",
+        "navigation_path": ["Settings", "Notifications", "Show Previews"]
+      },
+      "action": "select_option",
+      "params": {
+        "option": "When Unlocked"
+      },
+      "expected_state": {
+        "kind": "option_selected",
+        "value": "When Unlocked"
+      },
+      "verify": {
+        "method": "screenshot_ocr",
+        "assertion": "Checkmark appears next to 'When Unlocked'."
+      },
+      "on_mismatch": "retry_once",
+      "rollback": "In Settings -> Notifications -> Show Previews, restore previous choice."
+    },
+    {
+      "id": "enable-scheduled-summary",
+      "title": "Enable Scheduled Summary delivery",
+      "phase": "notifications",
+      "risk": "requires_confirmation",
+      "requires_confirmation": true,
+      "parameter_ref": "enable_scheduled_summary",
+      "target": {
+        "surface": "ios_mirror",
+        "app": "Settings",
+        "navigation_path": ["Settings", "Notifications", "Scheduled Summary"]
+      },
+      "action": "toggle_switch",
+      "params": {
+        "state": "on"
+      },
+      "expected_state": {
+        "kind": "toggle_state",
+        "value": "Scheduled Summary = ON"
+      },
+      "verify": {
+        "method": "screenshot_visual",
+        "assertion": "Scheduled Summary toggle appears ON and schedule times are shown."
+      },
+      "on_mismatch": "ask_user",
+      "rollback": "Toggle Settings -> Notifications -> Scheduled Summary back OFF."
+    },
+    {
+      "id": "confirm-summary-apps",
+      "title": "Review urgent vs batched app list with user",
+      "phase": "notifications",
+      "risk": "read_only",
+      "requires_confirmation": true,
+      "parameter_ref": "urgent_app_roles",
+      "target": {
+        "surface": "ios_mirror",
+        "app": "Settings",
+        "navigation_path": ["Settings", "Notifications", "Scheduled Summary"]
+      },
+      "action": "ask_user",
+      "params": {
+        "prompt": "Confirm which apps should stay immediate (default urgent roles: phone, messages, calendar, alarms) and which delivery times you want for the summary."
+      },
+      "expected_state": {
+        "kind": "user_confirmed",
+        "value": "User confirmed urgent apps and summary times"
+      },
+      "verify": {
+        "method": "user_confirmation",
+        "assertion": "User confirmed summary apps and delivery schedule without touching urgent alerts."
+      },
+      "on_mismatch": "skip_and_log",
+      "rollback": "Toggle individual apps off/on inside Scheduled Summary."
+    },
+    {
+      "id": "final-notifications-checkpoint",
+      "title": "Capture final Notifications settings state",
+      "phase": "verify",
+      "risk": "read_only",
+      "requires_confirmation": false,
+      "target": {
+        "surface": "ios_mirror",
+        "app": "Settings",
+        "navigation_path": ["Settings", "Notifications"]
+      },
+      "action": "capture_checkpoint",
+      "params": {
+        "label": "final-notifications"
+      },
+      "expected_state": {
+        "kind": "checkpoint_saved",
+        "value": "final-notifications"
+      },
+      "verify": {
+        "method": "screenshot_ocr",
+        "assertion": "Notifications screen shows updated 'Show Previews' and 'Scheduled Summary' states."
+      },
+      "on_mismatch": "skip_and_log",
+      "rollback": "No changes made."
+    }
+  ]
+}

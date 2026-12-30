@@ -1,0 +1,270 @@
+{
+  "schema_version": "1.0",
+  "id": "minimal-home",
+  "title": "Minimal Home Screen",
+  "version": "0.1.0",
+  "category": "minimal",
+  "platform": {
+    "target_os": "ios",
+    "host_os": "macos",
+    "bridge": "iphone-mirroring"
+  },
+  "ios_versions": ["18+"],
+  "author": "hshrN",
+  "tags": ["minimal", "home-screen", "app-library", "badges"],
+  "summary": "Declutter the iPhone Home Screen by moving non-essential apps to the App Library, disabling Home Screen badges on noisy categories, and keeping daily utilities easy to reach.",
+  "safety": {
+    "allow_app_deletion": false,
+    "default_app_cleanup": "remove-from-home-screen",
+    "requires_preflight_plan": true,
+    "stop_on_auth_prompt": true,
+    "privacy_redacted": true
+  },
+  "driver_requirements": {
+    "recommended": "cua-driver",
+    "capabilities": [
+      "window_targeting",
+      "screenshot",
+      "ocr_or_vision",
+      "pointer_click",
+      "pointer_long_press",
+      "pointer_scroll",
+      "keyboard_shortcut",
+      "text_input"
+    ],
+    "ios_ax_tree_expected": false
+  },
+  "parameters": {
+    "keep_on_home_roles": {
+      "type": "string_list",
+      "description": "App roles to keep visible on the main Home Screen or dock.",
+      "default": ["phone", "messages", "camera", "notes", "calendar", "maps"]
+    },
+    "remove_to_library_categories": {
+      "type": "string_list",
+      "description": "Distracting or infrequent app categories to remove from the Home Screen without uninstalling.",
+      "default": ["social_media", "short_video", "news", "shopping", "games"]
+    },
+    "newly_downloaded_apps_destination": {
+      "type": "string",
+      "description": "Where newly installed apps should appear.",
+      "default": "App Library Only"
+    }
+  },
+  "steps": [
+    {
+      "id": "preflight-mirror-window",
+      "title": "Verify active iPhone Mirroring window",
+      "phase": "preflight",
+      "risk": "read_only",
+      "requires_confirmation": false,
+      "target": {
+        "surface": "host_macos",
+        "app": "iPhone Mirroring",
+        "navigation_path": ["iPhone Mirroring"]
+      },
+      "action": "verify_window",
+      "params": {
+        "bundle_id": "com.apple.ScreenContinuity"
+      },
+      "expected_state": {
+        "kind": "window_visible",
+        "value": "iPhone Mirroring connected and unlocked"
+      },
+      "verify": {
+        "method": "window_check",
+        "assertion": "Exactly one iPhone Mirroring window is open and shows an active iOS screen without lock, passcode, or paused banners."
+      },
+      "on_mismatch": "abort",
+      "rollback": "No changes made."
+    },
+    {
+      "id": "baseline-home-capture",
+      "title": "Jump to Home Screen and record baseline",
+      "phase": "preflight",
+      "risk": "read_only",
+      "requires_confirmation": false,
+      "target": {
+        "surface": "host_macos",
+        "app": "iPhone Mirroring",
+        "navigation_path": ["Home Screen"]
+      },
+      "action": "shortcut",
+      "params": {
+        "keys": "Command-1"
+      },
+      "expected_state": {
+        "kind": "checkpoint_saved",
+        "value": "baseline-home"
+      },
+      "verify": {
+        "method": "screenshot_visual",
+        "assertion": "Home Screen page dots and app icons are visible in the fresh capture."
+      },
+      "on_mismatch": "retry_once",
+      "rollback": "No changes made."
+    },
+    {
+      "id": "open-home-screen-settings",
+      "title": "Open Home Screen & App Library settings",
+      "phase": "settings",
+      "risk": "read_only",
+      "requires_confirmation": false,
+      "target": {
+        "surface": "ios_mirror",
+        "app": "Settings",
+        "navigation_path": ["Settings", "Home Screen & App Library"],
+        "label_aliases": ["Home Screen"]
+      },
+      "action": "open_spotlight",
+      "params": {
+        "shortcut": "Command-3",
+        "query": "Settings"
+      },
+      "expected_state": {
+        "kind": "screen_contains",
+        "value": "Newly Downloaded Apps"
+      },
+      "verify": {
+        "method": "screenshot_ocr",
+        "assertion": "Screen shows 'Newly Downloaded Apps' and 'Add to Home Screen' or 'App Library Only' options."
+      },
+      "on_mismatch": "retry_once",
+      "rollback": "Return to Home Screen with Command-1."
+    },
+    {
+      "id": "route-new-apps-to-library",
+      "title": "Send newly downloaded apps to App Library Only",
+      "phase": "settings",
+      "risk": "reversible",
+      "requires_confirmation": false,
+      "parameter_ref": "newly_downloaded_apps_destination",
+      "target": {
+        "surface": "ios_mirror",
+        "app": "Settings",
+        "navigation_path": ["Settings", "Home Screen & App Library", "Newly Downloaded Apps"]
+      },
+      "action": "select_option",
+      "params": {
+        "option": "App Library Only"
+      },
+      "expected_state": {
+        "kind": "option_selected",
+        "value": "App Library Only"
+      },
+      "verify": {
+        "method": "screenshot_ocr",
+        "assertion": "Checkmark appears next to 'App Library Only'."
+      },
+      "on_mismatch": "retry_once",
+      "rollback": "In Settings -> Home Screen & App Library, select 'Add to Home Screen'."
+    },
+    {
+      "id": "hide-app-library-badges",
+      "title": "Turn off Show in App Library notification badges",
+      "phase": "notifications",
+      "risk": "reversible",
+      "requires_confirmation": false,
+      "target": {
+        "surface": "ios_mirror",
+        "app": "Settings",
+        "navigation_path": ["Settings", "Home Screen & App Library", "Notification Badges", "Show in App Library"]
+      },
+      "action": "toggle_switch",
+      "params": {
+        "state": "off"
+      },
+      "expected_state": {
+        "kind": "toggle_state",
+        "value": "Show in App Library = OFF"
+      },
+      "verify": {
+        "method": "screenshot_visual",
+        "assertion": "The 'Show in App Library' switch renders in the OFF (gray/left) position."
+      },
+      "on_mismatch": "skip_and_log",
+      "rollback": "Toggle 'Show in App Library' back ON."
+    },
+    {
+      "id": "confirm-removal-list",
+      "title": "Confirm apps to remove from Home Screen",
+      "phase": "home_screen",
+      "risk": "requires_confirmation",
+      "requires_confirmation": true,
+      "parameter_ref": "remove_to_library_categories",
+      "target": {
+        "surface": "ios_mirror",
+        "app": "Home Screen",
+        "navigation_path": ["Home Screen"]
+      },
+      "action": "ask_user",
+      "params": {
+        "prompt": "Review the visible Home Screen apps matching the target categories and confirm which exact apps may be moved to the App Library (not uninstalled)."
+      },
+      "expected_state": {
+        "kind": "user_confirmed",
+        "value": "approved removal list"
+      },
+      "verify": {
+        "method": "user_confirmation",
+        "assertion": "User explicitly approved the list of apps to move to the App Library while keeping keep_on_home_roles intact."
+      },
+      "on_mismatch": "abort",
+      "rollback": "No apps moved yet."
+    },
+    {
+      "id": "remove-selected-apps-from-home",
+      "title": "Remove approved apps from Home Screen only",
+      "phase": "home_screen",
+      "risk": "requires_confirmation",
+      "requires_confirmation": true,
+      "parameter_ref": "remove_to_library_categories",
+      "target": {
+        "surface": "ios_mirror",
+        "app": "Home Screen",
+        "navigation_path": ["Home Screen", "Remove App", "Remove from Home Screen"],
+        "label_aliases": ["Remove from Home Screen"]
+      },
+      "action": "move_to_app_library",
+      "params": {
+        "never_tap": ["Delete App"]
+      },
+      "expected_state": {
+        "kind": "label_absent_from_home",
+        "value": "Approved apps removed from visible Home Screen pages"
+      },
+      "verify": {
+        "method": "screenshot_visual",
+        "assertion": "None of the approved apps appear on the Home Screen, and no uninstall confirmation was accepted."
+      },
+      "on_mismatch": "ask_user",
+      "rollback": "Open App Library (swipe past last page), long-press an app, and choose 'Add to Home Screen'."
+    },
+    {
+      "id": "final-home-verify",
+      "title": "Verify final minimal Home Screen state",
+      "phase": "verify",
+      "risk": "read_only",
+      "requires_confirmation": false,
+      "target": {
+        "surface": "host_macos",
+        "app": "iPhone Mirroring",
+        "navigation_path": ["Home Screen"]
+      },
+      "action": "capture_checkpoint",
+      "params": {
+        "label": "final-home"
+      },
+      "expected_state": {
+        "kind": "checkpoint_saved",
+        "value": "final-home"
+      },
+      "verify": {
+        "method": "screenshot_visual",
+        "assertion": "Fresh capture reflects the cleaned Home Screen layout for the final report."
+      },
+      "on_mismatch": "skip_and_log",
+      "rollback": "No changes made."
+    }
+  ]
+}

@@ -1,0 +1,296 @@
+{
+  "schema_version": "1.0",
+  "id": "digital-health",
+  "title": "Digital Health Reset",
+  "version": "0.1.0",
+  "category": "digital-health",
+  "platform": {
+    "target_os": "ios",
+    "host_os": "macos",
+    "bridge": "iphone-mirroring"
+  },
+  "ios_versions": ["18+"],
+  "author": "hshrN",
+  "tags": ["digital-health", "grayscale", "focus", "screen-time", "minimal"],
+  "summary": "Reduce compulsive checking by enabling Grayscale (with confirmation), quieting non-urgent notification cues, routing new installs to the App Library, and guiding optional Screen Time limits.",
+  "safety": {
+    "allow_app_deletion": false,
+    "default_app_cleanup": "remove-from-home-screen",
+    "requires_preflight_plan": true,
+    "stop_on_auth_prompt": true,
+    "privacy_redacted": true
+  },
+  "driver_requirements": {
+    "recommended": "cua-driver",
+    "capabilities": [
+      "window_targeting",
+      "screenshot",
+      "ocr_or_vision",
+      "pointer_click",
+      "pointer_long_press",
+      "pointer_scroll",
+      "keyboard_shortcut",
+      "text_input"
+    ],
+    "ios_ax_tree_expected": false
+  },
+  "parameters": {
+    "enable_grayscale": {
+      "type": "boolean",
+      "description": "Enable Color Filters set to Grayscale to lower visual salience.",
+      "default": true
+    },
+    "reduce_motion": {
+      "type": "boolean",
+      "description": "Enable Reduce Motion for calmer transitions.",
+      "default": true
+    },
+    "distracting_categories": {
+      "type": "string_list",
+      "description": "App categories targeted for Home Screen removal (kept in App Library).",
+      "default": ["social_media", "short_video", "news", "games"]
+    }
+  },
+  "steps": [
+    {
+      "id": "preflight-mirror-window",
+      "title": "Verify active iPhone Mirroring window",
+      "phase": "preflight",
+      "risk": "read_only",
+      "requires_confirmation": false,
+      "target": {
+        "surface": "host_macos",
+        "app": "iPhone Mirroring",
+        "navigation_path": ["iPhone Mirroring"]
+      },
+      "action": "verify_window",
+      "params": {
+        "bundle_id": "com.apple.ScreenContinuity"
+      },
+      "expected_state": {
+        "kind": "window_visible",
+        "value": "iPhone Mirroring connected and unlocked"
+      },
+      "verify": {
+        "method": "window_check",
+        "assertion": "One active iPhone Mirroring window is visible without lock or pause prompts."
+      },
+      "on_mismatch": "abort",
+      "rollback": "No changes made."
+    },
+    {
+      "id": "open-color-filters",
+      "title": "Navigate to Accessibility Color Filters",
+      "phase": "display",
+      "risk": "read_only",
+      "requires_confirmation": false,
+      "target": {
+        "surface": "ios_mirror",
+        "app": "Settings",
+        "navigation_path": ["Settings", "Accessibility", "Display & Text Size", "Color Filters"]
+      },
+      "action": "open_spotlight",
+      "params": {
+        "shortcut": "Command-3",
+        "query": "Settings"
+      },
+      "expected_state": {
+        "kind": "screen_contains",
+        "value": "Color Filters"
+      },
+      "verify": {
+        "method": "screenshot_ocr",
+        "assertion": "Screen shows the 'Color Filters' toggle and filter list."
+      },
+      "on_mismatch": "retry_once",
+      "rollback": "Return to Home Screen with Command-1."
+    },
+    {
+      "id": "enable-grayscale-filter",
+      "title": "Enable Grayscale color filter",
+      "phase": "display",
+      "risk": "requires_confirmation",
+      "requires_confirmation": true,
+      "parameter_ref": "enable_grayscale",
+      "target": {
+        "surface": "ios_mirror",
+        "app": "Settings",
+        "navigation_path": ["Settings", "Accessibility", "Display & Text Size", "Color Filters", "Grayscale"]
+      },
+      "action": "toggle_switch",
+      "params": {
+        "filter": "Grayscale",
+        "state": "on"
+      },
+      "expected_state": {
+        "kind": "toggle_state",
+        "value": "Color Filters = ON (Grayscale)"
+      },
+      "verify": {
+        "method": "screenshot_visual",
+        "assertion": "The 'Color Filters' switch is ON, 'Grayscale' is checked, and the mirrored screen renders in grayscale."
+      },
+      "on_mismatch": "ask_user",
+      "rollback": "Toggle Settings -> Accessibility -> Display & Text Size -> Color Filters back OFF."
+    },
+    {
+      "id": "enable-reduce-motion",
+      "title": "Turn on Reduce Motion",
+      "phase": "display",
+      "risk": "reversible",
+      "requires_confirmation": false,
+      "parameter_ref": "reduce_motion",
+      "target": {
+        "surface": "ios_mirror",
+        "app": "Settings",
+        "navigation_path": ["Settings", "Accessibility", "Motion", "Reduce Motion"]
+      },
+      "action": "toggle_switch",
+      "params": {
+        "state": "on"
+      },
+      "expected_state": {
+        "kind": "toggle_state",
+        "value": "Reduce Motion = ON"
+      },
+      "verify": {
+        "method": "screenshot_visual",
+        "assertion": "'Reduce Motion' switch appears ON (green/right)."
+      },
+      "on_mismatch": "skip_and_log",
+      "rollback": "Toggle Settings -> Accessibility -> Motion -> Reduce Motion back OFF."
+    },
+    {
+      "id": "route-new-apps-to-library",
+      "title": "Send new downloads to App Library Only",
+      "phase": "settings",
+      "risk": "reversible",
+      "requires_confirmation": false,
+      "target": {
+        "surface": "ios_mirror",
+        "app": "Settings",
+        "navigation_path": ["Settings", "Home Screen & App Library", "Newly Downloaded Apps"]
+      },
+      "action": "select_option",
+      "params": {
+        "option": "App Library Only"
+      },
+      "expected_state": {
+        "kind": "option_selected",
+        "value": "App Library Only"
+      },
+      "verify": {
+        "method": "screenshot_ocr",
+        "assertion": "Checkmark appears beside 'App Library Only'."
+      },
+      "on_mismatch": "retry_once",
+      "rollback": "Select 'Add to Home Screen' under Settings -> Home Screen & App Library."
+    },
+    {
+      "id": "confirm-distracting-apps",
+      "title": "Confirm distracting apps to move off Home Screen",
+      "phase": "home_screen",
+      "risk": "requires_confirmation",
+      "requires_confirmation": true,
+      "parameter_ref": "distracting_categories",
+      "target": {
+        "surface": "ios_mirror",
+        "app": "Home Screen",
+        "navigation_path": ["Home Screen"]
+      },
+      "action": "ask_user",
+      "params": {
+        "prompt": "Confirm which visible apps in the target distracting categories should be removed from the Home Screen (kept in App Library)."
+      },
+      "expected_state": {
+        "kind": "user_confirmed",
+        "value": "approved distracting apps list"
+      },
+      "verify": {
+        "method": "user_confirmation",
+        "assertion": "User confirmed the exact app names to hide from Home Screen."
+      },
+      "on_mismatch": "skip_and_log",
+      "rollback": "No apps moved yet."
+    },
+    {
+      "id": "remove-distracting-apps-from-home",
+      "title": "Move confirmed distracting apps to App Library",
+      "phase": "home_screen",
+      "risk": "requires_confirmation",
+      "requires_confirmation": true,
+      "parameter_ref": "distracting_categories",
+      "target": {
+        "surface": "ios_mirror",
+        "app": "Home Screen",
+        "navigation_path": ["Home Screen", "Remove App", "Remove from Home Screen"]
+      },
+      "action": "move_to_app_library",
+      "params": {
+        "never_tap": ["Delete App"]
+      },
+      "expected_state": {
+        "kind": "label_absent_from_home",
+        "value": "Confirmed distracting apps absent from Home Screen"
+      },
+      "verify": {
+        "method": "screenshot_visual",
+        "assertion": "Confirmed apps no longer appear on the Home Screen and remain accessible in App Library."
+      },
+      "on_mismatch": "ask_user",
+      "rollback": "Open App Library, long-press the app, and tap 'Add to Home Screen'."
+    },
+    {
+      "id": "manual-screen-time-schedule",
+      "title": "Set Screen Time Downtime schedule manually",
+      "phase": "focus",
+      "risk": "read_only",
+      "requires_confirmation": true,
+      "target": {
+        "surface": "ios_mirror",
+        "app": "Settings",
+        "navigation_path": ["Settings", "Screen Time", "Downtime"]
+      },
+      "action": "manual_step",
+      "params": {
+        "reason": "Screen Time may require the device or Screen Time passcode, which agents must never enter."
+      },
+      "expected_state": {
+        "kind": "user_confirmed",
+        "value": "User set or skipped Downtime schedule"
+      },
+      "verify": {
+        "method": "user_confirmation",
+        "assertion": "User confirmed their preferred Downtime window or opted out."
+      },
+      "on_mismatch": "skip_and_log",
+      "rollback": "Turn off Downtime in Settings -> Screen Time -> Downtime."
+    },
+    {
+      "id": "final-digital-health-checkpoint",
+      "title": "Capture final Digital Health verification screenshot",
+      "phase": "verify",
+      "risk": "read_only",
+      "requires_confirmation": false,
+      "target": {
+        "surface": "host_macos",
+        "app": "iPhone Mirroring",
+        "navigation_path": ["Home Screen"]
+      },
+      "action": "capture_checkpoint",
+      "params": {
+        "label": "final-digital-health"
+      },
+      "expected_state": {
+        "kind": "checkpoint_saved",
+        "value": "final-digital-health"
+      },
+      "verify": {
+        "method": "screenshot_visual",
+        "assertion": "Final Home Screen state captured cleanly for the summary report."
+      },
+      "on_mismatch": "skip_and_log",
+      "rollback": "No changes made."
+    }
+  ]
+}

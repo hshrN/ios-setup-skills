@@ -1,0 +1,277 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/hshrN/ios-setup-skills/main/schema/ios-setup.schema.json",
+  "title": "iOS Setup Skill Manifest",
+  "description": "Deterministic, shareable specification for cleaning or configuring an iOS device through macOS iPhone Mirroring and an open-source computer-use driver.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "id",
+    "title",
+    "version",
+    "category",
+    "platform",
+    "ios_versions",
+    "summary",
+    "safety",
+    "driver_requirements",
+    "parameters",
+    "steps"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "1.0"
+    },
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+      "description": "Lowercase kebab-case identifier matching the preset folder name."
+    },
+    "title": {
+      "type": "string",
+      "minLength": 3,
+      "maxLength": 80
+    },
+    "version": {
+      "type": "string",
+      "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"
+    },
+    "category": {
+      "type": "string",
+      "enum": [
+        "minimal",
+        "digital-health",
+        "notifications",
+        "focus",
+        "privacy",
+        "custom"
+      ]
+    },
+    "platform": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["target_os", "host_os", "bridge"],
+      "properties": {
+        "target_os": { "const": "ios" },
+        "host_os": { "const": "macos" },
+        "bridge": { "const": "iphone-mirroring" }
+      }
+    },
+    "ios_versions": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "type": "string", "minLength": 2 }
+    },
+    "author": {
+      "type": "string",
+      "minLength": 1
+    },
+    "tags": {
+      "type": "array",
+      "items": { "type": "string", "pattern": "^[a-z0-9-]+$" }
+    },
+    "summary": {
+      "type": "string",
+      "minLength": 10,
+      "maxLength": 300
+    },
+    "safety": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "allow_app_deletion",
+        "default_app_cleanup",
+        "requires_preflight_plan",
+        "stop_on_auth_prompt",
+        "privacy_redacted"
+      ],
+      "properties": {
+        "allow_app_deletion": { "const": false },
+        "default_app_cleanup": {
+          "type": "string",
+          "enum": ["remove-from-home-screen", "keep-in-folders", "none"]
+        },
+        "requires_preflight_plan": { "const": true },
+        "stop_on_auth_prompt": { "const": true },
+        "privacy_redacted": { "const": true }
+      }
+    },
+    "driver_requirements": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["recommended", "capabilities", "ios_ax_tree_expected"],
+      "properties": {
+        "recommended": { "type": "string", "minLength": 1 },
+        "capabilities": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "enum": [
+              "window_targeting",
+              "screenshot",
+              "ocr_or_vision",
+              "pointer_click",
+              "pointer_long_press",
+              "pointer_scroll",
+              "keyboard_shortcut",
+              "text_input"
+            ]
+          }
+        },
+        "ios_ax_tree_expected": { "const": false }
+      }
+    },
+    "parameters": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["type", "description", "default"],
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": ["string", "boolean", "integer", "string_list"]
+          },
+          "description": { "type": "string", "minLength": 5 },
+          "default": {}
+        }
+      }
+    },
+    "steps": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/step" }
+    }
+  },
+  "$defs": {
+    "step": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "title",
+        "phase",
+        "risk",
+        "requires_confirmation",
+        "target",
+        "action",
+        "params",
+        "expected_state",
+        "verify",
+        "on_mismatch",
+        "rollback"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 100
+        },
+        "phase": {
+          "type": "string",
+          "enum": [
+            "preflight",
+            "settings",
+            "home_screen",
+            "notifications",
+            "focus",
+            "display",
+            "app_cleanup",
+            "verify"
+          ]
+        },
+        "risk": {
+          "type": "string",
+          "enum": ["read_only", "reversible", "requires_confirmation", "destructive"]
+        },
+        "requires_confirmation": { "type": "boolean" },
+        "parameter_ref": { "type": "string", "minLength": 1 },
+        "target": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["surface", "app", "navigation_path"],
+          "properties": {
+            "surface": {
+              "type": "string",
+              "enum": ["host_macos", "ios_mirror"]
+            },
+            "app": { "type": "string", "minLength": 1 },
+            "navigation_path": {
+              "type": "array",
+              "items": { "type": "string", "minLength": 1 }
+            },
+            "label_aliases": {
+              "type": "array",
+              "items": { "type": "string", "minLength": 1 }
+            }
+          }
+        },
+        "action": {
+          "type": "string",
+          "enum": [
+            "verify_window",
+            "shortcut",
+            "open_spotlight",
+            "tap_label",
+            "toggle_switch",
+            "long_press_label",
+            "move_to_app_library",
+            "select_option",
+            "scroll_find",
+            "capture_checkpoint",
+            "ask_user",
+            "manual_step"
+          ]
+        },
+        "params": {
+          "type": "object"
+        },
+        "expected_state": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["kind", "value"],
+          "properties": {
+            "kind": {
+              "type": "string",
+              "enum": [
+                "window_visible",
+                "screen_contains",
+                "toggle_state",
+                "option_selected",
+                "label_absent_from_home",
+                "checkpoint_saved",
+                "user_confirmed"
+              ]
+            },
+            "value": { "type": "string", "minLength": 1 }
+          }
+        },
+        "verify": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["method", "assertion"],
+          "properties": {
+            "method": {
+              "type": "string",
+              "enum": ["window_check", "screenshot_ocr", "screenshot_visual", "user_confirmation"]
+            },
+            "assertion": { "type": "string", "minLength": 5 }
+          }
+        },
+        "on_mismatch": {
+          "type": "string",
+          "enum": ["retry_once", "skip_and_log", "ask_user", "abort"]
+        },
+        "rollback": { "type": "string", "minLength": 3 },
+        "notes": { "type": "string" }
+      }
+    }
+  }
+}
