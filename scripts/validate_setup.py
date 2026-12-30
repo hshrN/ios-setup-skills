@@ -143,6 +143,10 @@ ACTION_CAPABILITY_MAP = {
 }
 
 
+def _is_enum_member(value: Any, choices: set[str]) -> bool:
+    return isinstance(value, str) and value in choices
+
+
 def _check_param_default(name: str, param_type: str, default: Any, errors: List[str]) -> None:
     if param_type == "string" and not isinstance(default, str):
         errors.append(f"parameters.{name}.default must be a string")
@@ -189,7 +193,7 @@ def validate_manifest(data: Any, source_path: Path | None = None) -> List[str]:
     if not isinstance(version, str) or not SEMVER_RE.match(version):
         errors.append("version must be semver (e.g. 0.1.0)")
 
-    if data.get("category") not in VALID_CATEGORIES:
+    if not _is_enum_member(data.get("category"), VALID_CATEGORIES):
         errors.append(f"category must be one of {sorted(VALID_CATEGORIES)}")
 
     summary = data.get("summary")
@@ -242,7 +246,7 @@ def validate_manifest(data: Any, source_path: Path | None = None) -> List[str]:
             errors.append(f"safety must contain exactly {sorted(expected_safety_keys)}")
         if safety.get("allow_app_deletion") is not False:
             errors.append("safety.allow_app_deletion must be false")
-        if safety.get("default_app_cleanup") not in VALID_CLEANUP:
+        if not _is_enum_member(safety.get("default_app_cleanup"), VALID_CLEANUP):
             errors.append(f"safety.default_app_cleanup must be one of {sorted(VALID_CLEANUP)}")
         if safety.get("requires_preflight_plan") is not True:
             errors.append("safety.requires_preflight_plan must be true")
@@ -266,12 +270,13 @@ def validate_manifest(data: Any, source_path: Path | None = None) -> List[str]:
         if not isinstance(caps, list) or not caps:
             errors.append("driver_requirements.capabilities must be a non-empty list")
         else:
-            if len(caps) != len(set(caps)):
+            names = [c for c in caps if isinstance(c, str)]
+            capabilities = set(names)
+            if len(names) != len(capabilities):
                 errors.append("driver_requirements.capabilities must not contain duplicates")
-            bad = [c for c in caps if c not in VALID_CAPABILITIES]
+            bad = [c for c in caps if not _is_enum_member(c, VALID_CAPABILITIES)]
             if bad:
                 errors.append(f"Invalid driver capabilities: {', '.join(map(str, bad))}")
-            capabilities = {c for c in caps if isinstance(c, str)}
         if driver.get("ios_ax_tree_expected") is not False:
             errors.append("driver_requirements.ios_ax_tree_expected must be false")
 
@@ -287,7 +292,7 @@ def validate_manifest(data: Any, source_path: Path | None = None) -> List[str]:
             if set(spec.keys()) != {"type", "description", "default"}:
                 errors.append(f"parameters.{name} must contain only type, description, default")
             ptype = spec.get("type")
-            if ptype not in VALID_PARAM_TYPES:
+            if not _is_enum_member(ptype, VALID_PARAM_TYPES):
                 errors.append(f"parameters.{name}.type must be one of {sorted(VALID_PARAM_TYPES)}")
             else:
                 _check_param_default(name, ptype, spec.get("default"), errors)
@@ -330,19 +335,19 @@ def validate_manifest(data: Any, source_path: Path | None = None) -> List[str]:
             errors.append(f"{prefix}.title must be 4-100 characters")
 
         phase = step.get("phase")
-        if phase not in VALID_PHASES:
+        if not _is_enum_member(phase, VALID_PHASES):
             errors.append(f"{prefix}.phase must be one of {sorted(VALID_PHASES)}")
         elif phase == "preflight":
             has_preflight = True
 
         risk = step.get("risk")
-        if risk not in VALID_RISKS:
+        if not _is_enum_member(risk, VALID_RISKS):
             errors.append(f"{prefix}.risk must be one of {sorted(VALID_RISKS)}")
 
         req_confirm = step.get("requires_confirmation")
         if not isinstance(req_confirm, bool):
             errors.append(f"{prefix}.requires_confirmation must be boolean")
-        elif risk in {"requires_confirmation", "destructive"} and req_confirm is not True:
+        elif risk in ("requires_confirmation", "destructive") and req_confirm is not True:
             errors.append(
                 f"{prefix} with risk '{risk}' must set requires_confirmation to true"
             )
@@ -367,7 +372,7 @@ def validate_manifest(data: Any, source_path: Path | None = None) -> List[str]:
             t_extra = sorted(set(target.keys()) - t_allowed)
             if t_extra:
                 errors.append(f"{prefix}.target unexpected keys: {', '.join(t_extra)}")
-            if target.get("surface") not in VALID_SURFACES:
+            if not _is_enum_member(target.get("surface"), VALID_SURFACES):
                 errors.append(f"{prefix}.target.surface must be one of {sorted(VALID_SURFACES)}")
             if not isinstance(target.get("app"), str) or not target["app"].strip():
                 errors.append(f"{prefix}.target.app must be a non-empty string")
@@ -396,7 +401,7 @@ def validate_manifest(data: Any, source_path: Path | None = None) -> List[str]:
                             )
 
         action = step.get("action")
-        if action not in VALID_ACTIONS:
+        if not _is_enum_member(action, VALID_ACTIONS):
             errors.append(f"{prefix}.action must be one of {sorted(VALID_ACTIONS)}")
         else:
             needed_cap = ACTION_CAPABILITY_MAP.get(action)
@@ -412,7 +417,7 @@ def validate_manifest(data: Any, source_path: Path | None = None) -> List[str]:
         if not isinstance(exp, dict) or set(exp.keys()) != {"kind", "value"}:
             errors.append(f"{prefix}.expected_state must contain only kind and value")
         else:
-            if exp.get("kind") not in VALID_EXPECTED_KINDS:
+            if not _is_enum_member(exp.get("kind"), VALID_EXPECTED_KINDS):
                 errors.append(f"{prefix}.expected_state.kind is invalid")
             if not isinstance(exp.get("value"), str) or not exp["value"].strip():
                 errors.append(f"{prefix}.expected_state.value must be non-empty")
@@ -421,12 +426,12 @@ def validate_manifest(data: Any, source_path: Path | None = None) -> List[str]:
         if not isinstance(ver, dict) or set(ver.keys()) != {"method", "assertion"}:
             errors.append(f"{prefix}.verify must contain only method and assertion")
         else:
-            if ver.get("method") not in VALID_VERIFY_METHODS:
+            if not _is_enum_member(ver.get("method"), VALID_VERIFY_METHODS):
                 errors.append(f"{prefix}.verify.method is invalid")
             if not isinstance(ver.get("assertion"), str) or len(ver["assertion"]) < 5:
                 errors.append(f"{prefix}.verify.assertion must be at least 5 characters")
 
-        if step.get("on_mismatch") not in VALID_ON_MISMATCH:
+        if not _is_enum_member(step.get("on_mismatch"), VALID_ON_MISMATCH):
             errors.append(f"{prefix}.on_mismatch must be one of {sorted(VALID_ON_MISMATCH)}")
 
         rollback = step.get("rollback")
