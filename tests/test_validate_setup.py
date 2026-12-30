@@ -12,6 +12,28 @@ sys.path.insert(0, str(ROOT / "scripts"))
 import validate_setup  # noqa: E402
 
 
+class BundledPresetCoverageTests(unittest.TestCase):
+    maxDiff = None
+
+    def test_bundled_preset_coverage_matrix(self) -> None:
+        fixture = ROOT / "tests" / "fixtures" / "preset_coverage" / "expected_presets.json"
+        expected = json.loads(fixture.read_text(encoding="utf-8"))
+        manifests = {path.parent.name: path for path in (ROOT / "presets").glob("*/setup.json")}
+        self.assertSetEqual(set(manifests), set(expected), "bundled preset folders")
+
+        for slug, path in sorted(manifests.items()):
+            preset = json.loads(path.read_text(encoding="utf-8"))
+            observed = {
+                "id": preset["id"],
+                "category": preset["category"],
+                "safety.default_app_cleanup": preset["safety"]["default_app_cleanup"],
+                "step_phases": [step["phase"] for step in preset["steps"]],
+                "parameter_keys": sorted(preset["parameters"]),
+            }
+            with self.subTest(preset=slug):
+                self.assertDictEqual(observed, expected[slug])
+
+
 class ValidateSetupTests(unittest.TestCase):
     def setUp(self) -> None:
         self.sample_path = ROOT / "presets" / "minimal-home" / "setup.json"

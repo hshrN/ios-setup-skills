@@ -1,0 +1,61 @@
+{
+  "calm-notifications": {
+    "id": "calm-notifications",
+    "category": "notifications",
+    "safety.default_app_cleanup": "none",
+    "step_phases": [
+      "preflight",
+      "notifications",
+      "notifications",
+      "notifications",
+      "notifications",
+      "verify"
+    ],
+    "parameter_keys": [
+      "enable_scheduled_summary",
+      "show_previews_mode",
+      "urgent_app_roles"
+    ]
+  },
+  "digital-health": {
+    "id": "digital-health",
+    "category": "digital-health",
+    "safety.default_app_cleanup": "remove-from-home-screen",
+    "step_phases": [
+      "preflight",
+      "display",
+      "display",
+      "display",
+      "settings",
+      "home_screen",
+      "home_screen",
+      "focus",
+      "verify"
+    ],
+    "parameter_keys": [
+      "distracting_categories",
+      "enable_grayscale",
+      "reduce_motion"
+    ]
+  },
+  "minimal-home": {
+    "id": "minimal-home",
+    "category": "minimal",
+    "safety.default_app_cleanup": "remove-from-home-screen",
+    "step_phases": [
+      "preflight",
+      "preflight",
+      "settings",
+      "settings",
+      "notifications",
+      "home_screen",
+      "home_screen",
+      "verify"
+    ],
+    "parameter_keys": [
+      "keep_on_home_roles",
+      "newly_downloaded_apps_destination",
+      "remove_to_library_categories"
+    ]
+  }
+}
