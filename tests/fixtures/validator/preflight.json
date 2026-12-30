@@ -1,0 +1,39 @@
+{
+  "schema_version": "1.0",
+  "id": "validation-sample",
+  "title": "Validation sample",
+  "version": "0.1.0",
+  "category": "custom",
+  "platform": {"target_os": "ios", "host_os": "macos", "bridge": "iphone-mirroring"},
+  "ios_versions": ["18+"],
+  "summary": "A synthetic read-only preflight for validator tests.",
+  "safety": {
+    "allow_app_deletion": false,
+    "default_app_cleanup": "none",
+    "requires_preflight_plan": true,
+    "stop_on_auth_prompt": true,
+    "privacy_redacted": true
+  },
+  "driver_requirements": {
+    "recommended": "fixture",
+    "capabilities": ["window_targeting"],
+    "ios_ax_tree_expected": false
+  },
+  "parameters": {
+    "sample": {"type": "string", "description": "Sample value.", "default": "example"}
+  },
+  "steps": [{
+    "id": "inspect-window",
+    "title": "Inspect window",
+    "phase": "preflight",
+    "risk": "read_only",
+    "requires_confirmation": false,
+    "target": {"surface": "host_macos", "app": "iPhone Mirroring", "navigation_path": []},
+    "action": "verify_window",
+    "params": {},
+    "expected_state": {"kind": "window_visible", "value": "Window visible"},
+    "verify": {"method": "window_check", "assertion": "Window is visible."},
+    "on_mismatch": "abort",
+    "rollback": "No changes made."
+  }]
+}
