@@ -7,6 +7,7 @@ import sys
 import unittest
 from contextlib import redirect_stderr
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
 ROOT = Path(__file__).resolve().parents[1]
 FIXTURES = ROOT / "tests" / "fixtures" / "validator"
@@ -21,14 +22,17 @@ class ValidateSetupEdgeCases(unittest.TestCase):
         schema = ROOT / "schema" / "ios-setup.schema.json"
         cls.props = json.loads(schema.read_text(encoding="utf-8"))["properties"]
 
-    def errors_with(self, path, value):
+    def manifest_with(self, path, value):
         """Change just one field in a fresh copy of the valid fixture."""
         data = copy.deepcopy(self.control)
         parent = data
         for key in path[:-1]:
             parent = parent[key]
         parent[path[-1]] = value
-        return validate_setup.validate_manifest(data)
+        return data
+
+    def errors_with(self, path, value):
+        return validate_setup.validate_manifest(self.manifest_with(path, value))
 
     def assert_rejected(self, path, value, diagnostic):
         with self.subTest(path=path, value=value):
@@ -73,6 +77,43 @@ class ValidateSetupEdgeCases(unittest.TestCase):
             (("parameters", "sample", "type"), "float", "parameters.sample.type must be one of"),
         ]:
             self.assert_rejected(path, value, diagnostic)
+
+    def test_non_string_enums_produce_cli_diagnostics(self):
+        cases = [
+            (("category",), "category must be one of"),
+            (("safety", "default_app_cleanup"), "safety.default_app_cleanup must be one of"),
+            (("driver_requirements", "capabilities", 0), "Invalid driver capabilities:"),
+            (("parameters", "sample", "type"), "parameters.sample.type must be one of"),
+            (("steps", 0, "phase"), "steps[0].phase must be one of"),
+            (("steps", 0, "risk"), "steps[0].risk must be one of"),
+            (("steps", 0, "target", "surface"), "steps[0].target.surface must be one of"),
+            (("steps", 0, "action"), "steps[0].action must be one of"),
+            (("steps", 0, "expected_state", "kind"), "steps[0].expected_state.kind is invalid"),
+            (("steps", 0, "verify", "method"), "steps[0].verify.method is invalid"),
+            (("steps", 0, "on_mismatch"), "steps[0].on_mismatch must be one of"),
+        ]
+        with TemporaryDirectory() as tmp:
+            manifest = Path(tmp) / "mutated.json"
+            for path, diagnostic in cases:
+                for value in ([], {}, None, False, 3):
+                    with self.subTest(path=path, value=value):
+                        manifest.write_text(json.dumps(self.manifest_with(path, value)), encoding="utf-8")
+                        err = io.StringIO()
+                        with redirect_stderr(err):
+                            self.assertEqual(validate_setup.main([str(manifest)]), 1)
+                        output = err.getvalue()
+                        self.assertIn(f"FAIL {manifest}\n", output)
+                        self.assertIn("  - " + diagnostic, output)
+                        self.assertNotIn("Traceback", output)
+                        self.assertNotIn("TypeError", output)
+
+    def test_malformed_capability_does_not_mask_duplicate_names(self):
+        errors = self.errors_with(("driver_requirements", "capabilities"),
+                                  ["window_targeting", {}, "window_targeting"])
+        self.assertEqual(errors, [
+            "driver_requirements.capabilities must not contain duplicates",
+            "Invalid driver capabilities: {}",
+        ])
 
     def test_parameter_default_types(self):
         cases = {
