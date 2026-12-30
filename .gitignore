@@ -9,3 +9,4 @@ captures/
 *.jpeg
 *.mp4
 .venv/
+gallery/
