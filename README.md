@@ -4,7 +4,7 @@ Structured, deterministic agent skills for cleaning and configuring iOS devices 
 
 Instead of giving an agent a vague prompt like "make my iPhone minimal," each setup is stored as a **schema-validated `setup.json` manifest** paired with a human-readable `README.md`. Every step declares its exact navigation path, action type, risk level, expected postcondition, mismatch rule, and rollback instruction.
 
-> **Status:** Early specification and preset library (v0.1). The JSON schema, zero-dependency validator, unit tests, workflows, and three starter presets are ready and tested locally. Live end-to-end execution against a physical iPhone Mirroring session has not been benchmarked yet, and a hosted web gallery for browsing setups is on the roadmap.
+> **Status:** v0.2 candidate with an offline Preset Studio. The schema, zero-dependency validator, workflows, starter presets, review tools, and local gallery are available. Live end-to-end execution against a physical iPhone Mirroring session remains unverified; the Studio never executes presets.
 
 ## Why structured skills?
 
@@ -69,6 +69,24 @@ python3 scripts/build_report.py presets/digital-health/setup.json run.json --out
 
 Omit `--output` to print Markdown to stdout. Use `verified`, `already_set`, `skipped`, `blocked` or `failed`; `note` and `observed_state` are optional. Missing results are listed as not reported. The tool validates the preset and formats the supplied log offline. It does not operate an iPhone or independently verify a change. Keep observations free of personal data before sharing.
 
+## Preset Studio (offline)
+
+Preset Studio provides a single standard-library CLI for drafting, validating, comparing, auditing, exporting, and inspecting preset files without connecting to or changing an iPhone.
+
+```bash
+python3 scripts/preset_studio.py list
+python3 scripts/preset_studio.py validate
+python3 scripts/preset_studio.py inspect digital-health --format markdown
+python3 scripts/preset_studio.py diff digital-health calm-notifications --format markdown
+python3 scripts/preset_studio.py review --output-dir studio-review
+```
+
+Open the generated `studio-review/preview.html` locally to browse steps, filter presets and compare their safety-affecting differences. The review directory also contains the batch validation and audit reports, a reproducible ZIP bundle, and an artifact hash receipt.
+
+Use `bundle verify` before importing any archive; `bundle import --dry-run` previews local destination conflicts without writing files. Drafts use explicit new output directories and never overwrite source manifests. All safety and confirmation rules remain in force; a generated plan, report or preview is not authorization to execute it.
+
+See [Preset Studio guide](docs/preset-studio.md) for authoring, portability, archive rules, deterministic output and offline verification.
+
 ## Safety boundaries
 
 Every preset and workflow enforces these defaults:
@@ -105,7 +123,7 @@ ios-setup-skills/
 ## Roadmap
 
 - Record anonymized example trajectories across iOS 18 / 26 Settings layouts to tighten label aliases.
-- Add a lightweight static setup gallery generated from validated `presets/*/setup.json` files for easier browsing and sharing.
+- Evaluate the offline gallery and Studio with documented usability checks before considering any hosted gallery.
 
 ## License
 
