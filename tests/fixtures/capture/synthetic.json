@@ -1,0 +1,62 @@
+{
+  "capture_version": 1,
+  "ios_version": "26.2",
+  "screens": [
+    {
+      "screen": "home-screen",
+      "settings": {
+        "pages": 2,
+        "dock_roles": [
+          "phone",
+          "messages",
+          "camera",
+          "notes"
+        ],
+        "widget_usage": "minimal",
+        "off_home_categories": [
+          "games",
+          "news"
+        ],
+        "newly_downloaded_apps_destination": "App Library Only"
+      }
+    },
+    {
+      "screen": "notifications",
+      "settings": {
+        "scheduled_summary": true,
+        "show_previews": "When Unlocked",
+        "muted_categories": [
+          "social_media",
+          "news"
+        ]
+      }
+    },
+    {
+      "screen": "focus",
+      "settings": {
+        "roles": [
+          "sleep",
+          "personal"
+        ]
+      }
+    },
+    {
+      "screen": "screen-time",
+      "settings": {
+        "downtime_enabled": true,
+        "limited_categories": [
+          "games"
+        ]
+      }
+    },
+    {
+      "screen": "display",
+      "settings": {
+        "color_filter": "grayscale",
+        "reduce_motion": true,
+        "appearance": "dark",
+        "auto_brightness": false
+      }
+    }
+  ]
+}

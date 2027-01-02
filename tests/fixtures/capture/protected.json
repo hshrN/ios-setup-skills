@@ -1,0 +1,12 @@
+{
+  "capture_version": 1,
+  "ios_version": "26.2",
+  "screens": [
+    {
+      "screen": "Face ID & Passcode",
+      "settings": {
+        "state": "SYNTHETIC-NOT-RETAINED"
+      }
+    }
+  ]
+}

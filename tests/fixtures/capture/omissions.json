@@ -1,0 +1,26 @@
+{
+  "capture_version": 1,
+  "ios_version": "18.4",
+  "device_name": "SYNTHETIC-DISCARD-ONE",
+  "screens": [
+    {
+      "screen": "focus",
+      "private_focus_name": "SYNTHETIC-DISCARD-TWO",
+      "settings": {
+        "roles": [
+          "sleep"
+        ],
+        "contact_names": [
+          "SYNTHETIC-DISCARD-THREE"
+        ]
+      }
+    },
+    {
+      "screen": "notifications",
+      "settings": {
+        "show_previews": "Never",
+        "notification_text": "SYNTHETIC-DISCARD-FOUR"
+      }
+    }
+  ]
+}
